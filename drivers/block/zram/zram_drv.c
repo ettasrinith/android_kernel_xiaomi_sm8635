@@ -42,6 +42,10 @@
 #include <linux/numa.h>
 
 #include "zram_drv.h"
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+#include <linux/swap.h>
+#include "kcompressd.h"
+#endif
 
 static DEFINE_IDR(zram_index_idr);
 /* idr index must be protected */
@@ -1904,6 +1908,15 @@ static void __zram_make_request(struct zram *zram, struct bio *bio)
 	bio_endio(bio);
 }
 
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+static void zram_bio_write_callback(void *mem, struct bio *bio)
+{
+	struct zram *zram = (struct zram *)mem;
+
+	__zram_make_request(zram, bio);
+}
+#endif
+
 /*
  * Handler function for all zram I/O requests.
  */
@@ -1917,6 +1930,13 @@ static void zram_submit_bio(struct bio *bio)
 		bio_io_error(bio);
 		return;
 	}
+
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+	if (bio_op(bio) == REQ_OP_WRITE &&
+	    kcompressd_enabled() &&
+	    !schedule_bio_write(zram, bio, zram_bio_write_callback))
+		return;
+#endif
 
 	__zram_make_request(zram, bio);
 }
@@ -1956,6 +1976,12 @@ static int zram_rw_page(struct block_device *bdev, sector_t sector,
 		ret = -EINVAL;
 		goto out;
 	}
+
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+	/* Fallback to async bio submission for compression in kcompressd */
+	if (should_fallback_to_submit_bio(page, op))
+		return -EBUSY;
+#endif
 
 	index = sector >> SECTORS_PER_PAGE_SHIFT;
 	offset = (sector & (SECTORS_PER_PAGE - 1)) << SECTOR_SHIFT;
@@ -2382,6 +2408,9 @@ static int zram_remove_cb(int id, void *ptr, void *data)
 static void destroy_devices(void)
 {
 	class_unregister(&zram_control_class);
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+	kcompressd_exit();
+#endif
 	idr_for_each(&zram_index_idr, &zram_remove_cb, NULL);
 	zram_debugfs_destroy();
 	idr_destroy(&zram_index_idr);
@@ -2415,6 +2444,12 @@ static int __init zram_init(void)
 		cpuhp_remove_multi_state(CPUHP_ZCOMP_PREPARE);
 		return -EBUSY;
 	}
+
+#if IS_ENABLED(CONFIG_ZRAM_KCOMPRESSD)
+	ret = kcompressd_init();
+	if (ret < 0)
+		goto out_error;
+#endif
 
 	while (num_devices != 0) {
 		mutex_lock(&zram_index_mutex);
