@@ -12,6 +12,8 @@
 #include <linux/oom.h>
 #include <trace/hooks/mm.h>
 #include <trace/hooks/vmscan.h>
+#include <trace/hooks/iommu.h>
+#include <linux/mmzone.h>
 #include <linux/printk.h>
 #include <linux/nodemask.h>
 #include <linux/kthread.h>
@@ -122,6 +124,13 @@ static void can_fixup_sea(void *unused, unsigned long addr, unsigned long esr,
 		*can_fixup = false;
 }
 
+static void adjust_costly_alloc_flags(void *unused, unsigned int order,
+				      gfp_t *alloc_flags)
+{
+	if (order > PAGE_ALLOC_COSTLY_ORDER)
+		*alloc_flags &= ~__GFP_RECLAIM;
+}
+
 static int __init init_mem_hooks(void)
 {
 	int ret;
@@ -153,6 +162,22 @@ static int __init init_mem_hooks(void)
 	ret = register_trace_android_vh_try_fixup_sea(can_fixup_sea, NULL);
 	if (ret) {
 		pr_err("Failed to register try_fixup_sea\n");
+		return ret;
+	}
+
+	ret = register_trace_android_vh_adjust_alloc_flags(
+						adjust_costly_alloc_flags,
+						NULL);
+	if (ret) {
+		pr_err("Failed to register adjust_alloc_flags\n");
+		return ret;
+	}
+
+	ret = register_trace_android_vh_adjust_kvmalloc_flags(
+						adjust_costly_alloc_flags,
+						NULL);
+	if (ret) {
+		pr_err("Failed to register adjust_kvmalloc_flags\n");
 		return ret;
 	}
 
