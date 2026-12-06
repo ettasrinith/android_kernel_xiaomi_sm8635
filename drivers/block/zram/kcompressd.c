@@ -167,8 +167,7 @@ static int kcompressd(void *para)
 			}
 		}
 
-		if (!kthread_should_stop())
-			usleep_range(1000, 2000);
+
 	}
 
 	tsk->flags &= ~(PF_MEMALLOC | PF_KSWAPD);
@@ -279,7 +278,6 @@ MODULE_PARM_DESC(queue_size_per_kcompressd,
 int schedule_bio_write(void *mem, struct bio *bio, compress_callback cb)
 {
 	int i;
-	long count;
 	bool submit_success = false;
 	size_t sz_work = sizeof(struct write_work);
 	struct page *page;
@@ -308,8 +306,6 @@ int schedule_bio_write(void *mem, struct bio *bio, compress_callback cb)
 	}
 
 	bio_get(bio);
-	count = bio_sectors(bio);
-	count_vm_events(PGPGOUT, -count);
 
 	for (i = 0; i < nr_kcompressd; i++) {
 		submit_success =
@@ -348,7 +344,6 @@ int schedule_bio_write(void *mem, struct bio *bio, compress_callback cb)
 		}
 	}
 
-	count_vm_events(PGPGOUT, count);
 	bio_put(bio);
 	count_vm_kcomp_event(KCOMP_WRITE_FAIL_COUNT);
 	return -EBUSY;
