@@ -128,7 +128,7 @@ static void adjust_costly_alloc_flags(void *unused, unsigned int order,
 				      gfp_t *alloc_flags)
 {
 	if (order > PAGE_ALLOC_COSTLY_ORDER)
-		*alloc_flags &= ~__GFP_RECLAIM;
+		*alloc_flags &= ~__GFP_DIRECT_RECLAIM;
 }
 
 static int __init init_mem_hooks(void)
