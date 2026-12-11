@@ -1257,7 +1257,7 @@ unsigned int round_pipe_size(unsigned long size)
  */
 int pipe_resize_ring(struct pipe_inode_info *pipe, unsigned int nr_slots)
 {
-	struct pipe_buffer *bufs;
+	struct pipe_buffer *bufs, *old_bufs;
 	unsigned int head, tail, mask, n;
 
 	bufs = kvcalloc(nr_slots, sizeof(*bufs),
@@ -1300,7 +1300,7 @@ int pipe_resize_ring(struct pipe_inode_info *pipe, unsigned int nr_slots)
 	head = n;
 	tail = 0;
 
-	kvfree(pipe->bufs);
+	old_bufs = pipe->bufs;
 	pipe->bufs = bufs;
 	pipe->ring_size = nr_slots;
 	if (pipe->max_usage > nr_slots)
@@ -1314,6 +1314,7 @@ int pipe_resize_ring(struct pipe_inode_info *pipe, unsigned int nr_slots)
 	}
 
 	spin_unlock_irq(&pipe->rd_wait.lock);
+	kvfree(old_bufs);
 
 	/* This might have made more room for writers */
 	wake_up_interruptible(&pipe->wr_wait);
