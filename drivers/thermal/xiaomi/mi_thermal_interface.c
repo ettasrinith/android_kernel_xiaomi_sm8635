@@ -361,7 +361,7 @@ static ssize_t thermal_sconfig_store(struct device *dev,
 static ssize_t thermal_boost_show(struct device *dev,
 				  struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, boost_buf);
+	return snprintf(buf, PAGE_SIZE, "%s", boost_buf);
 }
 
 static ssize_t thermal_boost_store(struct device *dev,
@@ -369,7 +369,7 @@ static ssize_t thermal_boost_store(struct device *dev,
 				   const char *buf, size_t len)
 {
 	int ret;
-	ret = snprintf(boost_buf, BOOST_BUFFER_SIZE, buf);
+	ret = snprintf(boost_buf, BOOST_BUFFER_SIZE, "%s", buf);
 	return len;
 }
 
@@ -482,14 +482,14 @@ static ssize_t thermal_board_sensor_temp_show(struct device *dev,
 					      struct device_attribute *attr,
 					      char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, board_sensor_temp);
+	return snprintf(buf, PAGE_SIZE, "%s", board_sensor_temp);
 }
 
 static ssize_t thermal_board_sensor_temp_store(struct device *dev,
 					       struct device_attribute *attr,
 					       const char *buf, size_t len)
 {
-	snprintf(board_sensor_temp, BOARD__BUFFER_SIZE, buf);
+	snprintf(board_sensor_temp, BOARD__BUFFER_SIZE, "%s", buf);
 	return len;
 }
 
